@@ -5,6 +5,7 @@ import { LoggerModule } from "nestjs-pino";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ProblemFilter } from "./common/problem/problem.filter";
 import { HealthModule } from "./health/health.module";
+import { PrismaModule } from "./prisma/prisma.module";
 
 @Module({
   imports: [
@@ -16,19 +17,14 @@ import { HealthModule } from "./health/health.module";
         // переривається на межі сервісів. Інакше генеруємо свій.
         genReqId: (req, res) => {
           const incoming = req.headers["x-request-id"];
-          const id =
-            typeof incoming === "string" && incoming ? incoming : randomUUID();
+          const id = typeof incoming === "string" && incoming ? incoming : randomUUID();
           // повертаємо клієнту: зі скріншотом помилки він приносить ключ до логів
           res.setHeader("x-request-id", id);
           return id;
         },
 
         // Ці поля ніколи не потраплять у лог
-        redact: [
-          "req.headers.authorization",
-          "req.headers.cookie",
-          "res.headers['set-cookie']",
-        ],
+        redact: ["req.headers.authorization", "req.headers.cookie", "res.headers['set-cookie']"],
 
         // pino-pretty — інструмент розробника. У продакшні в stdout іде JSON.
         transport:
@@ -37,6 +33,7 @@ import { HealthModule } from "./health/health.module";
             : undefined,
       },
     }),
+    PrismaModule,
     HealthModule,
     CatalogModule,
   ],
