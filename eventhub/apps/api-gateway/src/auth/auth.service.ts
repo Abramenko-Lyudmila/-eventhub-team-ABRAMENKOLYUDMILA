@@ -3,6 +3,11 @@ import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
 import { Prisma, type Role } from "@prisma/client";
 import * as argon2 from "argon2";
 import { PrismaService } from "../prisma/prisma.service";
+import {
+  AccountExistsWithPassword,
+  OAuthEmailNotVerified,
+} from "../common/problem/domain-errors";
+import type { GoogleClaims } from "./oauth-flow";
 import { TokensService } from "./tokens.service";
 
 export interface SafeUser {
@@ -203,6 +208,60 @@ export class AuthService {
       this.throwUnauthorized("Користувача не знайдено");
     }
     return user;
+  }
+
+  async loginWithGoogle(claims: GoogleClaims): Promise<AuthResult> {
+    const user = await this.resolveGoogleUser(claims);
+    return this.issueSession(user, randomUUID());
+  }
+
+  private async resolveGoogleUser(claims: GoogleClaims): Promise<SafeUser> {
+    const safe = {
+      id: true,
+      email: true,
+      role: true,
+      createdAt: true,
+    } satisfies Prisma.UserSelect;
+
+    // 1. Уже прив'язаний — за парою «провайдер + sub». Не за поштою:
+    // пошту в Google можна змінити, sub — ніколи.
+    const linked = await this.prisma.oAuthAccount.findUnique({
+      where: { provider_providerSubject: { provider: "google", providerSubject: claims.sub } },
+      include: { user: { select: safe } },
+    });
+    if (linked) return linked.user;
+
+    if (!claims.email || claims.email_verified !== true) throw new OAuthEmailNotVerified();
+    const email = this.normalizeEmail(claims.email);
+
+    // 2. Пошта вже зареєстрована: зв'язуємо лише якщо її підтверджено з обох боків
+    const existing = await this.prisma.user.findUnique({
+      where: { email },
+      select: { ...safe, emailVerified: true },
+    });
+    if (existing) {
+      if (!existing.emailVerified) throw new AccountExistsWithPassword();
+      await this.prisma.oAuthAccount.create({
+        data: { userId: existing.id, provider: "google", providerSubject: claims.sub },
+      });
+      return {
+        id: existing.id,
+        email: existing.email,
+        role: existing.role,
+        createdAt: existing.createdAt,
+      };
+    }
+
+    // 3. Новий користувач — без пароля, пошту підтверджено Google
+    return this.prisma.user.create({
+      data: {
+        email,
+        emailVerified: true,
+        role: "USER",
+        oauthAccounts: { create: { provider: "google", providerSubject: claims.sub } },
+      },
+      select: safe,
+    });
   }
 
   private async issueSession(user: SafeUser, familyId: string): Promise<AuthResult> {

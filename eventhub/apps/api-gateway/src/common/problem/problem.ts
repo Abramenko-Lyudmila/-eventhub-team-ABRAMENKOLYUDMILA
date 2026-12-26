@@ -6,6 +6,10 @@ import {
   RequestValidationFailed,
   Unauthenticated,
   VenueNotFound,
+  OAuthStateMismatch,
+  OAuthEmailNotVerified,
+  AccountExistsWithPassword,
+  OAuthNotConfigured,
   type ValidationIssue,
 } from "./domain-errors";
 
@@ -70,6 +74,42 @@ export function toProblem(err: unknown): ProblemBody {
       type: "/errors/unknown-venue",
       title: "Невідомий майданчик",
       status: 422,
+      detail: err.message,
+    };
+  }
+
+  if (err instanceof OAuthStateMismatch) {
+    return {
+      type: "/errors/oauth-state-mismatch",
+      title: "Сеанс входу недійсний",
+      status: 400,
+      detail: err.message,
+    };
+  }
+
+  if (err instanceof OAuthEmailNotVerified) {
+    return {
+      type: "/errors/oauth-email-not-verified",
+      title: "Пошту не підтверджено",
+      status: 403,
+      detail: err.message,
+    };
+  }
+
+  if (err instanceof AccountExistsWithPassword) {
+    return {
+      type: "/errors/account-exists-with-password",
+      title: "Акаунт уже існує",
+      status: 409,
+      detail: err.message,
+    };
+  }
+
+  if (err instanceof OAuthNotConfigured) {
+    return {
+      type: "/errors/oauth-not-configured",
+      title: "Вхід через Google не налаштовано",
+      status: 503,
       detail: err.message,
     };
   }

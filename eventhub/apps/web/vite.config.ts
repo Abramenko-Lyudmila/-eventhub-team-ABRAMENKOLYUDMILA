@@ -8,11 +8,22 @@ import react from "@vitejs/plugin-react";
  * а не мовчки візьме 5174. Це навмисно: інакше половина команди
  * працює на одному порту, половина на іншому, і CORS-налаштування
  * бекенду перестають збігатися.
+ *
+ * Проксі /api → бекенд: cookie мусить належати тому самому сайту, що й сторінка.
  */
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
     strictPort: true,
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:3000",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+        // cookie бекенду мають path=/auth, а браузер бачить /api/auth
+        cookiePathRewrite: { "/auth": "/api/auth" },
+      },
+    },
   },
 });

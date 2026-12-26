@@ -49,3 +49,28 @@ export class VenueNotFound extends DomainError {
     super(`Майданчик ${venueId} не знайдено`);
   }
 }
+
+// Вхід через Google
+export class OAuthStateMismatch extends DomainError {
+  constructor() {
+    super("Сеанс входу недійсний або прострочений");
+  }
+}
+
+export class OAuthEmailNotVerified extends DomainError {
+  constructor() {
+    super("Google не підтвердив пошту цього акаунта");
+  }
+}
+
+export class AccountExistsWithPassword extends DomainError {
+  constructor() {
+    super("Ця пошта вже зареєстрована з паролем");
+  }
+}
+
+export class OAuthNotConfigured extends DomainError {
+  constructor() {
+    super("Вхід через Google не налаштовано");
+  }
+}

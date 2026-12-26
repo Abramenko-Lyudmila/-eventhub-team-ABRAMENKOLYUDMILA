@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { GoogleAuthController } from "./google-auth.controller";
+import { GoogleService } from "./google.service";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import { TokensService } from "./tokens.service";
 
@@ -21,8 +23,8 @@ import { TokensService } from "./tokens.service";
       },
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, TokensService, JwtAuthGuard],
+  controllers: [AuthController, GoogleAuthController],
+  providers: [AuthService, TokensService, JwtAuthGuard, GoogleService],
   exports: [TokensService, JwtAuthGuard],
 })
 export class AuthModule {}
