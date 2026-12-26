@@ -42,13 +42,19 @@ export class TokensService {
     return createHash("sha256").update(rawToken).digest("hex");
   }
 
-  getRefreshCookieOptions(): CookieOptions {
+  private getBaseRefreshCookieOptions(): CookieOptions {
     const isProd = process.env.NODE_ENV === "production";
     return {
       httpOnly: true,
       sameSite: "lax",
       secure: isProd,
       path: "/auth",
+    };
+  }
+
+  getRefreshCookieOptions(): CookieOptions {
+    return {
+      ...this.getBaseRefreshCookieOptions(),
       maxAge: this.refreshTtlDays * 24 * 60 * 60 * 1000,
     };
   }
@@ -58,17 +64,36 @@ export class TokensService {
   }
 
   clearRefreshCookie(res: Response): void {
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/auth",
-    });
+    res.clearCookie(REFRESH_COOKIE_NAME, this.getBaseRefreshCookieOptions());
   }
 
   readRefreshCookie(req: Request): string | undefined {
-    const cookies = req.cookies as Record<string, unknown> | undefined;
-    const value = cookies?.[REFRESH_COOKIE_NAME];
-    return typeof value === "string" && value.length > 0 ? value : undefined;
+    const cookies = (req as Request & { cookies?: Record<string, unknown> }).cookies;
+    const fromParser = cookies?.[REFRESH_COOKIE_NAME];
+    if (typeof fromParser === "string" && fromParser.length > 0) {
+      return fromParser;
+    }
+
+    const header = req.headers.cookie;
+    if (!header) {
+      return undefined;
+    }
+
+    for (const part of header.split(";")) {
+      const [rawName, ...rest] = part.trim().split("=");
+      if (rawName === REFRESH_COOKIE_NAME) {
+        const value = rest.join("=").trim();
+        if (value.length === 0) {
+          return undefined;
+        }
+        try {
+          return decodeURIComponent(value);
+        } catch {
+          return value;
+        }
+      }
+    }
+
+    return undefined;
   }
 }
