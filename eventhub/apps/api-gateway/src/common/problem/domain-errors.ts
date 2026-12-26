@@ -28,3 +28,24 @@ export class RequestValidationFailed extends DomainError {
     super("Запит не пройшов валідацію");
   }
 }
+
+// Не вошли в систему (401) — страховка для guard'ів і декораторів
+export class Unauthenticated extends DomainError {
+  constructor() {
+    super("Необхідна автентифікація");
+  }
+}
+
+// Увійшли, але ролі не дозволено (403)
+export class Forbidden extends DomainError {
+  constructor() {
+    super("Недостатньо прав для цієї дії");
+  }
+}
+
+// Майданчика, на який посилається тіло запиту, немає (422)
+export class VenueNotFound extends DomainError {
+  constructor(readonly venueId: string) {
+    super(`Майданчик ${venueId} не знайдено`);
+  }
+}

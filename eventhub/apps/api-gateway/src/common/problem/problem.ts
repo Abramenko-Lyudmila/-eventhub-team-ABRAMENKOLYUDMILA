@@ -1,8 +1,11 @@
 import { HttpException } from "@nestjs/common";
 import {
   EventNotFound,
+  Forbidden,
   InvalidCursor,
   RequestValidationFailed,
+  Unauthenticated,
+  VenueNotFound,
   type ValidationIssue,
 } from "./domain-errors";
 
@@ -35,6 +38,24 @@ export function toProblem(err: unknown): ProblemBody {
     };
   }
 
+  if (err instanceof Unauthenticated) {
+    return {
+      type: "/errors/unauthorized",
+      title: "Необхідна автентифікація",
+      status: 401,
+      detail: err.message,
+    };
+  }
+
+  if (err instanceof Forbidden) {
+    return {
+      type: "/errors/forbidden",
+      title: "Доступ заборонено",
+      status: 403,
+      detail: err.message,
+    };
+  }
+
   if (err instanceof EventNotFound) {
     return {
       type: "/errors/not-found",
@@ -44,9 +65,31 @@ export function toProblem(err: unknown): ProblemBody {
     };
   }
 
-  // Помилки самого Nest, напр. запит на неіснуючий маршрут
+  if (err instanceof VenueNotFound) {
+    return {
+      type: "/errors/unknown-venue",
+      title: "Невідомий майданчик",
+      status: 422,
+      detail: err.message,
+    };
+  }
+
   if (err instanceof HttpException) {
     const status = err.getStatus();
+    const body = err.getResponse();
+
+    // Помилки модуля auth уже кидають тіло у форматі problem — віддаємо як є
+    if (typeof body === "object" && body !== null && "type" in body && "title" in body) {
+      const b = body as { type: unknown; title: unknown; detail?: unknown };
+      return {
+        type: String(b.type),
+        title: String(b.title),
+        status,
+        detail: typeof b.detail === "string" ? b.detail : undefined,
+      };
+    }
+
+    // Помилки самого Nest, напр. запит на неіснуючий маршрут
     return {
       type: status === 404 ? "/errors/not-found" : "about:blank",
       title: status === 404 ? "Ресурс не знайдено" : err.message,
