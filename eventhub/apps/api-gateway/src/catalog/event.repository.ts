@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Event } from "@eventhub/contracts";
-import { EVENTS } from "./seed";
+import type { Event as EventRow, Prisma, Venue } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
 
 export interface FindParams {
   city?: string;
@@ -9,43 +10,67 @@ export interface FindParams {
   limit: number;
 }
 
-// Порядок: за часом початку, а за рівного часу — за id.
-// Рядки ISO-8601 в UTC мають фіксовану ширину, тому порівняння рядків
-// збігається з хронологічним — без new Date() і сюрпризів із часовими поясами.
-function byStartThenId(a: Event, b: Event): number {
-  if (a.startsAt !== b.startsAt) return a.startsAt < b.startsAt ? -1 : 1;
-  if (a.id === b.id) return 0;
-  return a.id < b.id ? -1 : 1;
-}
+type Row = EventRow & { venue: Venue };
 
 @Injectable()
 export class EventRepository {
-  private readonly events: Event[] = [...EVENTS].sort(byStartThenId);
+  constructor(private readonly prisma: PrismaService) {}
 
-  // async, хоча дані в пам'яті: у роботі №3 тут з'явиться Prisma,
-  // і сигнатури (а з ними сервіс і його тести) міняти не доведеться.
   async find(params: FindParams): Promise<Event[]> {
-    let rows = this.events;
+    const where: Prisma.EventWhereInput = {};
 
     if (params.city) {
-      const needle = params.city.toLocaleLowerCase("uk");
-      rows = rows.filter((e) => e.venue.city.toLocaleLowerCase("uk") === needle);
+      // регістр порівнює база, а не застосунок
+      where.venue = { city: { equals: params.city, mode: "insensitive" } };
     }
     if (params.from) {
-      rows = rows.filter((e) => e.startsAt >= `${params.from}T00:00:00Z`);
+      where.startsAt = { gte: new Date(`${params.from}T00:00:00Z`) };
     }
     if (params.after) {
-      const { startsAt, id } = params.after;
-      rows = rows.filter(
-        (e) => e.startsAt > startsAt || (e.startsAt === startsAt && e.id > id),
-      );
+      // той самий предикат курсора, що був для масиву:
+      // або дата більша, або дата та сама, а id більший
+      const ts = new Date(params.after.startsAt);
+      where.OR = [
+        { startsAt: { gt: ts } },
+        { startsAt: ts, id: { gt: params.after.id } },
+      ];
     }
 
-    // на один рядок більше, ніж просили — див. крок 4
-    return rows.slice(0, params.limit + 1);
+    const rows = await this.prisma.event.findMany({
+      where,
+      // порядок збігається з індексом @@index([startsAt, id])
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      // на один рядок більше, ніж просили: так сервіс бачить, чи є наступна сторінка
+      take: params.limit + 1,
+      // один запит замість 1 + N
+      include: { venue: true },
+    });
+
+    return rows.map(toEvent);
   }
 
   async byId(id: string): Promise<Event | undefined> {
-    return this.events.find((e) => e.id === id);
+    const row = await this.prisma.event.findUnique({
+      where: { id },
+      include: { venue: true },
+    });
+    return row ? toEvent(row) : undefined;
   }
+}
+
+// Рядок таблиці не є об'єктом домену: дві колонки грошей стають Money,
+// Date стає ISO-рядком, а Char(3) доповнюється пробілами, тому trim().
+function toEvent(row: Row): Event {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? undefined,
+    startsAt: row.startsAt.toISOString(),
+    venue: { id: row.venue.id, name: row.venue.name, city: row.venue.city },
+    minPrice: {
+      amount: row.minPriceCents,
+      currency: row.currency.trim() as "UAH",
+    },
+    availableSeats: row.availableSeats,
+  };
 }

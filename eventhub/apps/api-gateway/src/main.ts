@@ -1,25 +1,26 @@
 import "reflect-metadata";
+import { env } from "./config/env"; // першим: завантажує .env і перевіряє оточення
 import { NestFactory } from "@nestjs/core";
-import { Logger } from "@nestjs/common";
+import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
 import { ZodValidationPipe } from "./common/validation/zod-validation.pipe";
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const logger = app.get(Logger);
+  app.useLogger(logger);
 
   app.useGlobalPipes(new ZodValidationPipe());
 
-  // Дозволяємо запити з dev-сервера Vite.
-  // У тижні 14 це значення прийде з оточення продакшн-сервера.
   app.enableCors({
-    origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
+    origin: env.WEB_ORIGIN,
     credentials: true,
+    exposedHeaders: ["x-request-id"],
   });
 
-  const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port);
+  await app.listen(env.PORT);
 
-  new Logger("Bootstrap").log(`api-gateway слухає http://localhost:${port}`);
+  logger.log(`api-gateway слухає http://localhost:${env.PORT}`, "Bootstrap");
 }
 
 void bootstrap();
