@@ -60,7 +60,7 @@ export class EventRepository {
 
 // Рядок таблиці не є об'єктом домену: дві колонки грошей стають Money,
 // Date стає ISO-рядком, а Char(3) доповнюється пробілами, тому trim().
-function toEvent(row: Row): Event {
+export function toEvent(row: Row): Event {
   return {
     id: row.id,
     title: row.title,

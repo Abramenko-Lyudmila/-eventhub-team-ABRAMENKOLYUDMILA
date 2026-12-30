@@ -6,7 +6,8 @@
  * саме за ними upsert знаходить рядки при повторному запуску.
  */
 import "dotenv/config";
-import { PrismaClient, SeatStatus } from "@prisma/client";
+import { PrismaClient, Role, SeatStatus } from "@prisma/client";
+import * as argon2 from "argon2";
 
 const prisma = new PrismaClient();
 
@@ -138,7 +139,32 @@ async function main(): Promise<void> {
     });
   }
 
-  for (const e of EVENTS) {
+  // Користувачі створюються раніше за події: події посилаються на організатора.
+  const DEMO_PASSWORD = "eventhub-demo-2026";
+  const USERS = [
+    { id: "018f2c1e-0000-7c3d-9e1f-2a5b6c7d8f01", email: "student@example.com", role: Role.USER },
+    { id: "018f2c1e-0000-7c3d-9e1f-2a5b6c7d8f02", email: "organizer@example.com", role: Role.ORGANIZER },
+    { id: "018f2c1e-0000-7c3d-9e1f-2a5b6c7d8f03", email: "organizer2@example.com", role: Role.ORGANIZER },
+    { id: "018f2c1e-0000-7c3d-9e1f-2a5b6c7d8f04", email: "admin@example.com", role: Role.ADMIN },
+  ];
+  const passwordHash = await argon2.hash(DEMO_PASSWORD, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+  });
+  const byEmail = new Map<string, { id: string }>();
+  for (const u of USERS) {
+    const saved = await prisma.user.upsert({
+      where: { email: u.email },
+      update: { role: u.role },
+      create: { id: u.id, email: u.email, passwordHash, role: u.role },
+    });
+    byEmail.set(u.email, saved);
+  }
+  const organizerA = byEmail.get("organizer@example.com")!;
+  const organizerB = byEmail.get("organizer2@example.com")!;
+
+  for (const [index, e] of EVENTS.entries()) {
     const data = {
       title: e.title,
       description: e.description ?? null,
@@ -147,6 +173,8 @@ async function main(): Promise<void> {
       currency: "UAH",
       availableSeats: availableSeats(e.layout),
       venueId: e.venue,
+      // перші п'ять подій — першому організатору, решта — другому
+      organizerId: index < 5 ? organizerA.id : organizerB.id,
     };
     await prisma.event.upsert({
       where: { id: e.id },
@@ -179,12 +207,13 @@ async function main(): Promise<void> {
     }
   }
 
-  const [venues, events, seats] = await Promise.all([
+  const [venues, events, seats, users] = await Promise.all([
     prisma.venue.count(),
     prisma.event.count(),
     prisma.seat.count(),
+    prisma.user.count(),
   ]);
-  console.log(`Створено ${venues} майданчиків, ${events} подій, ${seats} місць`);
+  console.log(`Створено ${venues} майданчиків, ${events} подій, ${seats} місць, ${users} користувачі`);
 }
 
 main()

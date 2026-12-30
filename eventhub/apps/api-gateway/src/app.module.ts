@@ -6,6 +6,7 @@ import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ProblemFilter } from "./common/problem/problem.filter";
 import { HealthModule } from "./health/health.module";
+import { OrganizerModule } from "./organizer/organizer.module";
 import { PrismaModule } from "./prisma/prisma.module";
 
 @Module({
@@ -38,6 +39,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     HealthModule,
     CatalogModule,
     AuthModule,
+    OrganizerModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })

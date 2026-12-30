@@ -36,3 +36,27 @@ export const loginBody = z.object({
   password: z.string().min(1).max(128),
 });
 export type LoginBody = z.infer<typeof loginBody>;
+
+const moneyBody = z.object({
+  amount: z.number().int().min(0).max(2_000_000_000),
+  currency: z.enum(["UAH"]),
+});
+
+// organizerId тут свідомо немає: власник береться з токена, а зайві поля
+// схема просто відкидає.
+export const createEventBody = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).optional(),
+  startsAt: z.string().datetime({ offset: true }),
+  minPrice: moneyBody,
+  availableSeats: z.number().int().min(0).max(1_000_000),
+  venueId: uuidLike,
+});
+export type CreateEventBody = z.infer<typeof createEventBody>;
+
+export const updateEventBody = createEventBody
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, {
+    message: "Потрібно вказати хоча б одне поле",
+  });
+export type UpdateEventBody = z.infer<typeof updateEventBody>;
