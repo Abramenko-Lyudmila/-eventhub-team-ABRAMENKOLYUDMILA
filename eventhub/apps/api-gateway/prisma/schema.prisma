@@ -13,6 +13,12 @@ enum SeatStatus {
   SOLD
 }
 
+enum Role {
+  USER
+  ORGANIZER
+  ADMIN
+}
+
 model Venue {
   id     String  @id @default(uuid(7)) @db.Uuid
   name   String
@@ -57,4 +63,28 @@ model Seat {
   // Обмеження на рівні БД, а не перевірка в коді.
   @@unique([eventId, rowLabel, number])
   @@index([eventId, status])
+}
+
+model User {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(USER)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
 }

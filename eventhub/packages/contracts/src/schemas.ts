@@ -22,3 +22,17 @@ export const eventIdParam = z.object({
   eventId: uuidLike,
 });
 export type EventIdParam = z.infer<typeof eventIdParam>;
+
+const email = z.string().trim().toLowerCase().email().max(254);
+
+export const registerBody = z.object({
+  email,
+  password: z.string().min(10).max(128),
+});
+export type RegisterBody = z.infer<typeof registerBody>;
+
+export const loginBody = z.object({
+  email,
+  password: z.string().min(1).max(128),
+});
+export type LoginBody = z.infer<typeof loginBody>;

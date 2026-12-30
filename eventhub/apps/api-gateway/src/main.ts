@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { env } from "./config/env"; // першим: завантажує .env і перевіряє оточення
+import cookieParser from "cookie-parser";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
@@ -10,6 +11,7 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(Logger);
   app.useLogger(logger);
 
+  app.use(cookieParser());
   app.useGlobalPipes(new ZodValidationPipe());
 
   app.enableCors({

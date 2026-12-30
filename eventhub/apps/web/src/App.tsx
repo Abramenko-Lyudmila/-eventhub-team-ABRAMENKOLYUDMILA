@@ -1,24 +1,12 @@
-/**
- * Заготовка фронтенду EventHub.
- *
- * Лабораторна № 1, крок 5: замінити блок-заглушку на <EventList />
- * з features/catalog/EventList.tsx — компонент, який отримує дані
- * через типізований клієнт, згенерований зі специфікації OpenAPI.
- */
-import { EventList } from "./features/catalog/EventList";
+import { Routes, Route } from "react-router-dom";
+import { CatalogPage } from "./features/catalog/CatalogPage";
+import { EventDetailPage } from "./features/event/EventDetailPage";
 
 export function App() {
   return (
-    <main className="page">
-      <header className="page__header">
-        <h1>EventHub</h1>
-        <p className="page__subtitle">Квитки на події</p>
-      </header>
-
-      <section>
-        <h2>Каталог подій</h2>
-        <EventList />
-      </section>
-    </main>
+    <Routes>
+      <Route path="/" element={<CatalogPage />} />
+      <Route path="/events/:eventId" element={<EventDetailPage />} />
+    </Routes>
   );
 }

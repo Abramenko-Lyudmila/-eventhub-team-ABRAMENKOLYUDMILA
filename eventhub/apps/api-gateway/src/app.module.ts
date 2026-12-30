@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ProblemFilter } from "./common/problem/problem.filter";
 import { HealthModule } from "./health/health.module";
@@ -23,7 +24,7 @@ import { PrismaModule } from "./prisma/prisma.module";
           return id;
         },
 
-        // Ці поля ніколи не потраплять у лог
+        // Ці поля ніколи не потрапляють у лог
         redact: ["req.headers.authorization", "req.headers.cookie", "res.headers['set-cookie']"],
 
         // pino-pretty — інструмент розробника. У продакшні в stdout іде JSON.
@@ -36,6 +37,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     PrismaModule,
     HealthModule,
     CatalogModule,
+    AuthModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
 })
